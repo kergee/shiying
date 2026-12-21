@@ -107,4 +107,8 @@ M3U8 测试使用本机生成的音视频和清单。第三方 HLS 平台的站�
 
 ## 设计参考
 
-[猫抓](https://github.com/xifangczy/cat-catch) 的网页媒体识别、去重和资源列表，以及 [res-downloader](https://github.com/putyy/res-downloader) 的分段下载和任务管理，为本项目提供了设计参考。拾影使用原生 JavaScript 独立实现。
+拾影使用原生 JavaScript 独立实现。以下项目为设计和功能评估提供了参考。
+
+- [猫抓](https://github.com/xifangczy/cat-catch) 展示了如何识别网页媒体、去除重复请求并列出可下载的资源。
+- [res-downloader](https://github.com/putyy/res-downloader) 提供了分段下载和管理下载任务的设计思路。
+- [wx_channels_download](https://github.com/ltaoo/wx_channels_download) 提供了优先选择最高画质、按作者归档和用标题、画质及序号生成文件名的思路。我们在评估微信视频号适配时参考了这些设计。
