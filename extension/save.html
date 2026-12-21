@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>拾影 · 保存到磁盘</title>
+<link rel="stylesheet" href="popup.css"><link rel="stylesheet" href="save.css"></head>
+<body><main>
+<header><img src="icon48.png" width="32" height="32" alt=""><h1>拾影</h1><span id="source">直接写入磁盘</span></header>
+<article><h2 id="name">正在连接原网页…</h2>
+<progress max="1" value="0"></progress>
+<div id="amount"></div>
+<p id="status" role="status">请保留原网页和本页，文件校验通过后才会完成保存。</p>
+<button class="primary" id="save" disabled>选择位置并开始下载</button>
+<button id="cancel">取消</button></article>
+<footer><span></span>仅在本机处理 · 关闭页面将中断尚未完成的任务</footer>
+</main><script src="save.js"></script></body></html>

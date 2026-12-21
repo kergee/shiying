@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const code = fs.readFileSync(require.resolve('../extension/media.js'), 'utf8');
+const code = ['hls','transfer','disk','media'].map(n=>fs.readFileSync(require.resolve('../extension/'+n+'.js'),'utf8')).join('\n');
 const MiB = 1024 * 1024;
 function box(type, size) {
   const b = Buffer.alloc(size);
@@ -20,7 +20,7 @@ function simulate(fetch) {
   const video = {currentSrc:'https://example.org/demo.mp4', videoWidth:720, videoHeight:1280};
   const chrome = {runtime:{id:'demo', sendMessage:async()=>{}, onMessage:{addListener:f=>listener=f}}};
   const document = {
-    title:'示例 / 视频', querySelectorAll:()=>[video, video],
+    title:'示例 / 视频', querySelectorAll:q=>q==='video'?[video,video]:[],
     createElement:()=>({click(){downloads.push(this.download);output=saved;}})
   };
   class TestURL extends URL {

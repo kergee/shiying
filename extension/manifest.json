@@ -1,21 +1,49 @@
 {
   "manifest_version": 3,
   "name": "拾影 · 视频下载助手",
-  "description": "在公众号文章中识别普通 MP4，按文章标题保存。点击图标也可扫描当前网页的 MP4、WebM。只在本机处理。",
-  "version": "1.1.0",
+  "description": "保存网页 MP4、WebM 和未加密 M3U8 点播视频。大文件分块写入磁盘，可调整单文件上限。",
+  "version": "1.2.0",
   "minimum_chrome_version": "116",
-  "icons": {"16":"icon16.png","32":"icon32.png","48":"icon48.png","128":"icon128.png"},
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
   "action": {
     "default_title": "拾影 · 查看当前页面的视频",
     "default_popup": "popup.html",
-    "default_icon": {"16":"icon16.png","32":"icon32.png","48":"icon48.png","128":"icon128.png"}
+    "default_icon": {
+      "16": "icon16.png",
+      "32": "icon32.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
   },
-  "permissions": ["activeTab","scripting","webRequest"],
-  "host_permissions": ["https://mp.weixin.qq.com/*","https://mpvideo.qpic.cn/*"],
-  "background": {"service_worker":"worker.js"},
-  "content_scripts": [{
-    "matches":["https://mp.weixin.qq.com/*"],
-    "js":["media.js"],
-    "run_at":"document_start"
-  }]
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "https://mp.weixin.qq.com/*",
+    "https://mpvideo.qpic.cn/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mp.weixin.qq.com/*"
+      ],
+      "js": [
+        "hls.js",
+        "transfer.js",
+        "disk.js",
+        "media.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
 }
