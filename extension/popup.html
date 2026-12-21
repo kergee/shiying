@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>拾影 · 视频下载助手</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header><img src="icon48.png" width="32" height="32" alt=""><h1>拾影</h1><span id="source">当前页面</span><button id="scan" title="重新扫描此页"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>重新扫描</button></header>
+<main>
+<h2 id="title">正在查找视频…</h2>
+<div id="notice" role="status"></div>
+<section id="cards"></section>
+<details id="settings">
+<summary>单文件上限 <span id="limitText"></span></summary>
+<form id="config">
+<label for="limit">每个视频最多允许下载多少 MiB？</label>
+<div class="settingsRow"><input id="limit" type="number" min="0" max="8589934591" step="1" required value="512"><button type="submit">保存</button><button type="button" id="reset">恢复默认</button></div>
+<div id="feedback" role="status"></div>
+<small>填 0 表示不限。大文件可能占用较多内存。<br>设置仅存于此浏览器，从下一次下载起生效。</small>
+</form>
+</details>
+</main>
+<footer><span></span>仅在本机处理<i></i>MP4 · WebM</footer>
+<template id="card">
+<article>
+<div class="summary">
+<div class="film"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg><em></em></div>
+<div class="facts"><b></b><small></small></div>
+<button class="locate" title="回到页面中的视频位置">定位</button>
+</div>
+<label>保存文件名<div class="field"><input maxlength="112" spellcheck="false" aria-label="保存文件名"><span></span></div></label>
+<progress max="1" hidden></progress>
+<p aria-live="polite"></p>
+<button class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><strong>下载视频</strong></button>
+</article>
+</template>
+<script src="popup.js"></script>
+</body></html>
