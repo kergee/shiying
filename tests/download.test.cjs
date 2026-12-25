@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const code = ['hls','transfer','disk','media'].map(n=>fs.readFileSync(require.resolve('../extension/'+n+'.js'),'utf8')).join('\n');
+const code = ['hls','transfer','subtitles','disk','media'].map(n=>fs.readFileSync(require.resolve('../extension/'+n+'.js'),'utf8')).join('\n');
 const MiB = 1024 * 1024;
 function box(type, size) {
   const b = Buffer.alloc(size);

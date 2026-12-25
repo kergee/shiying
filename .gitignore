@@ -1,5 +1,12 @@
 *.mp4
 *.webm
+*.m4s
+*.m3u8
+*.vtt
+*.srt
+*.part
+*.crswap
+拾影续传-*/
 *.zip
 *.har
 *.log

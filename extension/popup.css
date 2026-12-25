@@ -45,10 +45,41 @@ summary span{float:right;font-weight:600;color:#007763}
 #feedback:not(:empty){margin-top:6px;font-size:12px;color:#007763}
 #config small{white-space:normal;margin-top:8px}
 
-.disk,.tracks{display:flex;align-items:center;gap:6px}
-.disk{cursor:pointer;margin:-3px 0 14px}
-.disk input{width:15px;height:15px;accent-color:#007763;margin:0}
-.disk span{margin-left:auto;color:#677d79}
+.tracks{display:flex;align-items:center;gap:6px}
 .tracks{margin-top:10px}
 .tracks button{background:#e8f5ef;font-size:12px}
 .tracks select{min-width:0;flex:1;color:#153c36;border:1px solid #c8d8d5;border-radius:6px;padding:5px}
+.parallel{display:flex;align-items:center;justify-content:space-between;margin:0 1px 12px;padding:9px 13px;border-radius:12px;border:1px solid #dbe7e4;background:white}
+.parallel b{font-size:13px;font-weight:600;color:#244641}
+.parallel small{margin:1px 0 0;font-size:11px}
+.parallel select{font:inherit;color:#006c5b;font-weight:600;border:1px solid #b9d9d2;background:#f1faf7;padding:7px;border-radius:7px;cursor:pointer}
+.parallel select:focus-visible{outline:2px solid #28a48d;outline-offset:2px}
+#captions{margin:0 1px 10px;padding:11px 13px;border-radius:12px;border:1px solid #dbe7e4;background:white}
+.captionRow{display:flex;align-items:center;gap:6px}
+.captionRow label{font-size:13px;font-weight:600;color:#244641;margin:0 5px 0 0}
+.captionRow select{font:inherit;flex:1;min-width:0;background:#fafcfc;border:1px solid #c8d8d5;color:#153c36;border-radius:7px;padding:6px}
+.captionRow button{font-size:12px;white-space:nowrap;background:#e8f5ef;padding:7px 9px}
+.captionRow button:hover{background:#d3f1e6}
+#original{background:#007763;color:#fff}
+#original:hover{background:#005e51}
+#captionResult{margin:8px 0 0}
+#captionResult.error{color:#ad4820}
+#jobs{background:#fff;border:1px solid #c3dfda;border-radius:12px;padding:11px 13px;margin-bottom:12px}
+.jobHeader,.jobActions{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.jobHeader small,.jobActions small{margin:0;min-width:0}
+#jobList{max-height:280px;overflow:auto;scrollbar-width:thin}
+.job{border-top:1px solid #e4efec;padding-top:9px;margin-top:9px}
+.jobName{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.job progress{display:block;height:6px;margin:8px 0}
+.jobActions{justify-content:flex-end;margin-top:6px}
+.jobActions small{margin-right:auto;font-size:11px;color:#476663}
+.jobActions button{font-size:12px;background:#e8f5ef;flex-shrink:0}
+.jobActions .remove,.jobActions .stop{background:none;color:#96522f}
+.jobActions .resume{background:#007763;color:white}
+.job[data-state="error"] .jobInfo{color:#ad4820}
+.jobInfo{white-space:normal;overflow-wrap:anywhere}
+.sourceHint{white-space:normal;color:#895511;line-height:1.5;font-weight:600}
+.sourceHint[data-mode="independent"]{color:#006d5a}
+#jobResult:not(:empty){margin:8px 0 0}
+#destination span{min-width:0}
+#settingsFolder{font-size:12px;background:#e8f5ef;flex:none;margin-left:8px}

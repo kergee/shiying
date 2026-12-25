@@ -8,7 +8,34 @@
 <body>
 <header><img src="icon48.png" width="32" height="32" alt=""><h1>拾影</h1><span id="source">当前页面</span><button id="scan" title="重新扫描此页"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>重新扫描</button></header>
 <main>
+<section id="jobs" hidden>
+  <div class="jobHeader"><b>下载任务</b><small id="jobSummary"></small></div>
+  <div id="jobList"></div>
+  <p id="jobResult" role="status"></p>
+</section>
 <h2 id="title">正在查找视频…</h2>
+<div class="parallel" id="destination">
+  <span><b>默认保存位置</b><small id="folderName">读取中…</small></span>
+  <button type="button" id="settingsFolder">设置文件夹</button>
+</div>
+<section id="captions" aria-label="字幕下载" hidden>
+  <div class="captionRow">
+    <label for="language">字幕</label>
+    <select id="language" aria-label="字幕语言"></select>
+    <button type="button" id="original">下载 VTT</button>
+    <button type="button" id="convert" title="转换为纯文本 SRT 字幕后下载">转 SRT</button>
+  </div>
+  <p role="status" id="captionResult"></p>
+</section>
+<label class="parallel" id="threadSetting" for="threads">
+  <span><b>M3U8 下载线程</b><small>自动保存，下次下载生效</small></span>
+  <select id="threads" aria-label="M3U8 下载线程数">
+    <option value="1">1 路（顺序）</option><option value="2">2 路</option>
+    <option value="3">3 路</option><option value="4" selected>4 路（默认）</option>
+    <option value="5">5 路</option><option value="6">6 路</option>
+    <option value="7">7 路</option><option value="8">8 路</option>
+  </select>
+</label>
 <div id="notice" role="status"></div>
 <section id="cards"></section>
 <details id="settings">
@@ -21,7 +48,7 @@
 </form>
 </details>
 </main>
-<footer><span></span>仅在本机处理<i></i>MP4 · WebM · M3U8</footer>
+<footer><span></span>仅在本机处理<i></i>MP4 · WebM · M3U8 · 字幕</footer>
 <template id="card">
 <article>
 <div class="summary">
@@ -31,11 +58,9 @@
 </div>
 <div class="tracks" hidden><button type="button">读取清晰度</button><select aria-label="清晰度" hidden></select></div>
 <label>保存文件名<div class="field"><input maxlength="112" spellcheck="false" aria-label="保存文件名"><span></span></div></label>
-<label class="disk"><input type="checkbox">直接写入磁盘<span>另选保存位置</span></label>
-<progress max="1" hidden></progress>
 <p aria-live="polite"></p>
 <button class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><strong>下载视频</strong></button>
 </article>
 </template>
-<script src="popup.js"></script>
+<script src="resume.js"></script><script src="cache.js"></script><script src="folder.js"></script><script src="popup.js"></script>
 </body></html>

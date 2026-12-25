@@ -40,6 +40,7 @@
       }
     }
     const variants=[], parts=[];
+    const sequence=lines.find(line=>line.startsWith('#EXT-X-MEDIA-SEQUENCE:'))?.split(':')[1].trim()||'0';
     let map=null, range='', duration=0, count=0, ended=false, pending=false, separate=false;
     for(let i=1;i<lines.length;i++){
       const line=lines[i];
@@ -61,11 +62,11 @@
       }else if(line.startsWith('#EXTINF:')){
         const seconds=Number(line.slice(8).split(',')[0]);
         if(pending||!(seconds>0)||!Number.isFinite(seconds))fail('分片时长或顺序错误。');
-        duration+=seconds;pending=true;
+        duration+=seconds;pending=seconds;
       }else if(line==='#EXT-X-ENDLIST')ended=true;
       else if(!line.startsWith('#')){
         if(ended||!pending)fail('清单中出现未标记的分片。');
-        parts.push(part(line,base,range,parts.at(-1)));
+        parts.push({...part(line,base,range,parts.at(-1)),seconds:pending});
         range='';pending=false;count++;
       }
     }
@@ -77,7 +78,7 @@
     }
     if(!ended)fail('该清单尚未结束，暂不支持直播。');
     if(!count||pending||range)fail('清单没有完整的媒体分片。');
-    return {parts,duration,count,ext:map?'mp4':'ts'};
+    return {parts,duration,count,sequence,ext:map?'mp4':'ts'};
   }
   globalThis.SYHls={parse};
 })();

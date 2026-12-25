@@ -1,5 +1,5 @@
-// The original tab does network I/O. Only one bounded block travels at a
-// time to the extension's save page, which owns the writable file handle.
+// The worker attempts to take ownership. Only page-dependent transfers
+// send video blocks through this port, one bounded block at a time.
 (() => {
   function encode(bytes){
     if(bytes.toBase64)return bytes.toBase64();
@@ -7,39 +7,47 @@
     for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));
     return btoa(s);
   }
-  globalThis.openSYDisk=async function(x,filename,signal){
-    const key='sy-'+crypto.randomUUID();
-    x.phase='请在保存页选择文件位置';
-    const port=await new Promise((resolve,reject)=>{
-      function clean(){
-        chrome.runtime.onConnect.removeListener(connect);
-        clearTimeout(timer);
-        signal.removeEventListener('abort',abort);
-      }
-      function abort(){clean();reject(new Error('已取消保存。'));}
-      function connect(p){
-        if(p.name!==key||p.sender.id!==chrome.runtime.id ||
-           !p.sender.url?.startsWith(chrome.runtime.getURL('save.html')+'#'))return;
-        clean();resolve(p);
-      }
-      const timer=setTimeout(()=>{clean();reject(new Error('保存页打开超时。'));},20000);
-      signal.addEventListener('abort',abort,{once:true});
-      chrome.runtime.onConnect.addListener(connect);
-      chrome.runtime.sendMessage({op:'openWriter',key}).then(result=>{
-        if(!result?.ok){clean();reject(new Error('无法打开独立保存页。'));}
-      }).catch(abort);
-    });
-    let pending,closed=false,error=null;
+  globalThis.openSYDisk=async function(x,filename,signal,info={}){
+    x.phase='正在连接后台下载任务…';
+    signal.throwIfAborted();
+    const port=chrome.runtime.connect({name:'shiying-writer'});
+    let pending,closed=false,error=null,paused=false;
+    const waiters=new Set();
+    async function ready(active=signal){
+      active.throwIfAborted();
+      if(!paused)return;
+      await new Promise((resolve,reject)=>{
+        function clean(){active.removeEventListener('abort',cancel);waiters.delete(resume);}
+        function cancel(){clean();reject(active.reason);}
+        function resume(){clean();resolve();}
+        active.addEventListener('abort',cancel,{once:true});waiters.add(resume);
+      });
+    }
     const controller=x.controller;
     function stop(message){
       error=new Error(message);pending?.reject(error);pending=null;
       if(!closed)controller.abort(error);
     }
-    port.onDisconnect.addListener(()=>stop('保存页已关闭。'));
+    port.onDisconnect.addListener(()=>{
+      void chrome.runtime.lastError;
+      if(!closed&&!error)stop('后台连接中断，请从下载任务中继续。');
+    });
     port.onMessage.addListener(m=>{
+      if(m.pulse){try{port.postMessage({op:'pong'});}catch{}return;}
+      if(m.progress){
+        x.done=m.progress.position;x.index=m.progress.index;
+        x.bytes=m.progress.total||x.bytes;x.phase=m.progress.label;
+        x.committing=!!m.progress.committing;return;
+      }
+      if(typeof m.paused==='boolean'){
+        paused=m.paused;
+        x.phase=paused?'已暂停':'';
+        if(!paused)for(const resume of [...waiters])resume();
+        return;
+      }
       if(m.error){stop(m.error);return;}
-      if(m.cancel){controller.abort();return;}
-      if(m.ok&&pending){pending.resolve();pending=null;}
+      if(m.cancel){closed=true;controller.abort();return;}
+      if(m.ok&&pending){pending.resolve(m);pending=null;}
     });
     function abort(){
       if(closed)return;
@@ -54,16 +62,27 @@
         pending={resolve,reject};port.postMessage(message);
       });
     }
-    await send({op:'init',filename,total:x.bytes,count:x.count||0});
-    x.phase='';
+    const init=await send({op:'init',filename,total:x.bytes,count:x.count||0,threads:x.threads,...info});
+    if(init.completed){
+      closed=true;signal.removeEventListener('abort',abort);port.disconnect();
+      return {completed:init};
+    }
+    x.phase='请保留原网页';
     return {
-      disk:true,
-      write:bytes=>send({op:'write',data:encode(bytes),total:x.bytes,index:x.index}),
+      disk:true,continueFrom:init.continueFrom,
+      ready,
+      async write(bytes){
+        await ready();
+        await send({op:'write',data:encode(bytes),total:x.bytes,index:x.index,range:x.range});
+      },
+      checkpoint:point=>send({op:'checkpoint',point}),
+      notice:text=>send({op:'notice',text}),
       rewind:position=>send({op:'rewind',position}),
       async finish(){
         x.phase='正在提交文件';x.committing=true;
-        await send({op:'finish',size:x.done});
+        const result=await send({op:'finish',size:x.done});
         closed=true;signal.removeEventListener('abort',abort);port.disconnect();
+        return result;
       },
       abort(message){
         if(!closed)try{port.postMessage({op:'abort',message});}catch{}

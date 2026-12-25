@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>拾影 · 默认保存位置</title>
+<link rel="stylesheet" href="popup.css"><link rel="stylesheet" href="folder.css"></head>
+<body><main>
+<header><img src="icon48.png" width="32" height="32" alt=""><h1>拾影</h1><span id="source">默认保存位置</span></header>
+<article>
+<h2 id="current">正在读取设置…</h2>
+<p>请选择下载目录里的「拾影」文件夹，并允许读写。新视频、字幕和续传分片都会写到这里。浏览器只显示文件夹名，请在选择框里核对盘符。</p>
+<p>合并时请预留约两倍视频大小的空间。保存成功后自动清理分片。更换文件夹时，未完成的任务仍使用原来的位置。</p>
+<button class="primary" id="choose" disabled>选择默认文件夹</button>
+<div class="actions"><button id="authorize" hidden>重新授权</button><button id="forget" hidden>取消默认目录</button></div>
+<p id="status" role="status"></p>
+</article>
+<footer>仅影响拾影，不会更改浏览器的其他下载设置。</footer>
+</main><script src="cache.js"></script><script src="folder.js"></script><script src="settings.js"></script></body></html>
