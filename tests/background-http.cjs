@@ -81,7 +81,28 @@ async function until(fn,reason){
     for(const [page,id] of [[a,'A'],[b,'B']]){
       await popup(page);
       assert.equal(await ui.innerText('#title'),'测试视频 '+id);
+      if(id==='A'){
+        // Model denial, then approval in this popup only. The actual test
+        // download still uses the isolated profile's private file system.
+        await ui.evaluate(async()=>{
+          let grant='prompt',requests=0;
+          const folder={name:'拾影',queryPermission:async()=>grant,
+            requestPermission:async()=>grant=++requests===1?'denied':'granted'};
+          SYCache.destination=async()=>folder;
+          await readFolder();
+        });
+        assert.equal(await ui.innerText('#settingsFolder'),'重新授权');
+        await ui.click('article .primary');
+        await ui.waitForFunction(()=>document.querySelector('#notice').textContent.includes('重新授权'));
+        assert.equal(await ui.innerText('#settingsFolder'),'重新授权');
+        assert.deepEqual(log.A,[]);
+      }
       await ui.click('article .primary');
+      if(id==='A'){
+        await ui.waitForFunction(()=>document.querySelector('#settingsFolder').textContent==='更改');
+        assert.equal(await ui.innerText('#notice'),'');
+        console.log('Folder permission denial and immediate refresh after approval verified');
+      }
       await ui.close();
       await until(()=>log[id].includes(4194304),'no range after popup was closed for '+id);
     }

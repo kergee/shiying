@@ -1,6 +1,6 @@
 const $=q=>document.querySelector(q);
 const cards=new Map();
-let defaultDir,needPermission;
+let defaultDir,needPermission,folderRevision=0;
 let grants=new Set();
 function missingOrigins(x,quality){
   const hosts=new Set();
@@ -15,11 +15,29 @@ function missingOrigins(x,quality){
 }
 $('#settingsFolder').onclick=()=>chrome.tabs.create({url:chrome.runtime.getURL('folder.html')});
 async function readFolder(){
-  defaultDir=await SYCache.destination();
-  needPermission=defaultDir&&await defaultDir.queryPermission({mode:'readwrite'})!=='granted';
+  const revision=++folderRevision;
+  const dir=await SYCache.destination();
+  const required=dir&&await dir.queryPermission({mode:'readwrite'})!=='granted';
+  if(revision!==folderRevision)return;
+  defaultDir=dir;
+  needPermission=required;
   $('#folderName').textContent=defaultDir?defaultDir.name+' · 后台下载与续传分片':'后台下载前请先选择文件夹';
   $('#settingsFolder').textContent=needPermission?'重新授权':defaultDir?'更改':'设置文件夹';
 }
+async function authorizeFolder(dir){
+  // A resumed task can still use the previous destination. Always recheck
+  // the default handle instead of assuming permission applies to both.
+  try{await SYFolder.allow(dir);}
+  finally{await readFolder();}
+}
+const folderChanges=new BroadcastChannel('shiying-folder');
+folderChanges.onmessage=async()=>{
+  try{
+    await readFolder();
+    refreshJobs();
+    if(tabId)await update();
+  }catch{$('#folderName').textContent='无法读取保存设置，请重新打开拾影';}
+};
 const key='shiying.maxMiB';
 const threadsKey='shiying.hlsThreads';
 function readThreads(){
@@ -161,10 +179,10 @@ async function refreshJobs(){
         const dir=await SYCache.destination(job.id);
         const grant=dir&&await dir.queryPermission({mode:'readwrite'})!=='granted';
         if(n!==taskRevision)return;
-        if(grant)actions.push(['authorize','重新授权',()=>SYFolder.allow(dir)]);
+        if(grant)actions.push(['authorize','重新授权',()=>authorizeFolder(dir)]);
         else if(dir)actions.push(['resume','继续',()=>resumeJob(job)]);
       }
-      actions.push(['remove','清除',()=>SYCache.discard(job.id)]);
+      actions.push(['remove','清除',async()=>{try{await SYCache.discard(job.id);}finally{await readFolder();}}]);
       const meta=[job.profile.quality,job.count?(job.point?.index||0)+' / '+job.count+' 片':'',
         size(job.point?.position)||'未完成首片',job.folder].filter(Boolean).join(' · ');
       show(job.id,job.filename,'stored',meta,!job.point?'未保留完整断点':match?'已保留断点':'请回原网页继续',null,actions);
@@ -259,7 +277,7 @@ async function send(op='scan',id,name,refresh=false) {
 function unavailable(){
   clearTimeout(timer);
   renderCaptions([]);
-  $('#cards').replaceChildren(); cards.clear();
+  resetCards();
   $('#title').textContent='请打开视频所在的网页';
   $('#notice').textContent='在普通网页播放视频，再点击拾影。浏览器内部页面、扩展商店或受限制页面无法扫描。';
 }
@@ -270,7 +288,7 @@ async function update(op='scan',id,name,refresh=false){
     if(op==='save'){
       $('#jobResult').textContent='';
       if(needPermission){
-        try{await SYFolder.allow(defaultDir);}
+        try{await authorizeFolder(defaultDir);}
         catch{
           $('#notice').textContent='请在默认保存位置中重新授权文件夹。';
           cards.get(id).querySelector('.primary').disabled=false;return;
@@ -284,10 +302,25 @@ async function update(op='scan',id,name,refresh=false){
     if(op==='save')refreshJobs();
    }catch{if(n===revision)unavailable();}
 }
+function resetCards(){
+  cards.clear();
+  $('#cards').replaceChildren();$('#otherCards').replaceChildren();
+  $('#otherMedia').open=false;$('#otherMedia').hidden=true;
+  $('#threadSetting').hidden=true;
+}
+function showThreadSetting(){
+  $('#threadSetting').hidden=![...cards.values()].some(card=>
+    card.source.hls&&(!card.source.secondary||$('#otherMedia').open));
+}
+$('#otherMedia').ontoggle=showThreadSetting;
 function render({title,articles,stream,list,blocked,capped,subtitles=[]}){
   renderCaptions(subtitles);
-  $('#threadSetting').hidden=!list.some(x=>x.hls);
-  $('#source').textContent=articles?'微信公众号':'当前页面';
+  const other=list.filter(x=>x.secondary).length;
+  $('#otherMedia').hidden=!other;
+  $('#otherCount').textContent=String(other);
+  if(!other)$('#otherMedia').open=false;
+  else if(list.some(x=>x.secondary&&x.state==='busy'))$('#otherMedia').open=true;
+  $('#source').textContent=articles?'微信公众号':other?'当前帖子':'当前页面';
   $('#title').textContent=title;
   const empty=stream?'已发现播放器，但未找到 M3U8 清单。请播放或切换画质后重新扫描。':'暂未发现视频。请播放几秒，选择所需画质，再点「重新扫描」。';
   $('#notice').textContent=list.length || subtitles.length ? (capped?'最多显示 50 条，优先保留当前视频和新清单。':'') :
@@ -299,8 +332,9 @@ function render({title,articles,stream,list,blocked,capped,subtitles=[]}){
     const el=q=>card.querySelector(q);
     if(!card){
       card=$('#card').content.firstElementChild.cloneNode(true);
-      cards.set(x.id,card);$('#cards').append(card);
-      el('.field input').value=title.replace(/[\\/:*?"<>|]/g,' ').trim()+(list.length>1?' - '+(list.indexOf(x)+1):'');
+      cards.set(x.id,card);
+      const numbered=x.secondary||list.length-other>1;
+      el('.field input').value=title.replace(/[\\/:*?"<>|]/g,' ').trim()+(numbered?' - '+(list.indexOf(x)+1):'');
       el('.primary').onclick=async()=>{
         el('.primary').disabled=true;
         const origins=missingOrigins(card.source,Number(el('select').value)||0);
@@ -315,6 +349,8 @@ function render({title,articles,stream,list,blocked,capped,subtitles=[]}){
       el('.locate').onclick=async()=>{await send('locate',x.id);window.close();};
     }
     const pending=x.state==='busy';
+    const parent=x.secondary?$('#otherCards'):$('#cards');
+    if(card.parentElement!==parent)parent.append(card);
     card.source=x;
     card.dataset.state=x.state;
     el('.film em').textContent=x.ext.toUpperCase();
@@ -339,6 +375,7 @@ function render({title,articles,stream,list,blocked,capped,subtitles=[]}){
     el('.primary svg').toggleAttribute('hidden',pending);
     el('strong').textContent=({busy:x.committing?'合并保存中':'后台处理中',saved:'再次下载',sent:'再次下载',error:'重试下载'})[x.state]||'下载视频';
   }
+  showThreadSetting();
   if(busy||list.length===0||list.some(x=>x.current&&!x.hls&&!x.w)) timer=setTimeout(()=>update(),busy?350:1300);
 }
 let opening=0;
@@ -354,7 +391,7 @@ async function init(){
     try{
       const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
       if(!tab || !/^https?:/.test(tab.url||'')) continue;
-      if(tabId!==tab.id){cards.clear();$('#cards').replaceChildren();renderCaptions([]);}
+      if(tabId!==tab.id){resetCards();renderCaptions([]);}
       tabId=tab.id;
       currentPage=await SYResume.page(tab.url);
       refreshJobs();

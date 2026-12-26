@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "拾影 · 视频下载助手",
   "description": "保存网页 MP4、WebM 和未加密 M3U8 点播视频，独立下载 VTT、SRT 字幕。支持分片并发、暂停和断点续传。",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "options_page": "folder.html",
   "minimum_chrome_version": "116",
   "icons": {

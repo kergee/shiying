@@ -29,6 +29,26 @@
   const errors = msg => { throw new Error(msg); };
   const tag = () => (articles && document.querySelector('#activity-name')?.textContent.trim()) ||
     document.title.trim() || '网页视频';
+  // A status page includes players from replies, sometimes re-uploads of the
+  // same clip. Use the containing post, never dimensions or rounded duration.
+  function statusId(path){
+    return /^\/(?:[^/]+|i\/web)\/status\/(\d+)(?:\/|$)/.exec(path)?.[1];
+  }
+  function belongsToPost(video,id){
+    const post=video.closest?.('article');
+    if(!post)return false;
+    const links=post.querySelectorAll('a[href*="/status/"]');
+    let matches=false;
+    for(const link of links){
+      if(link.origin!==location.origin)continue;
+      const owner=statusId(link.pathname);
+      if(!owner)continue;
+      // A quoted post can have its own permalink in the same article.
+      if(link.pathname.endsWith('/analytics'))return owner===id;
+      if(owner===id)matches=true;
+    }
+    return matches;
+  }
   function add(src, video, bytes=0, hint=false, recent=false) {
     if(!src) return;
     let u;
@@ -39,7 +59,9 @@
     if(!ext && !video && u.hostname !== 'mpvideo.qpic.cn') return;
     if(/\.(mpd|ts|m4s|mov|ogg|mkv)$/i.test(u.pathname)) return;
     const key = u.origin+u.pathname;
-    const idKey = u.hostname==='mpvideo.qpic.cn' && ext==='mp4' ? key : u.href;
+    const taggedClip=u.hostname==='video.twimg.com' && /^\/tweet_video\/[\w-]+\.mp4$/i.test(u.pathname)
+      && [...u.searchParams.keys()].every(k=>k==='tag');
+    const idKey = (u.hostname==='mpvideo.qpic.cn' && ext==='mp4') || taggedClip ? key : u.href;
     let x = items.get(idKey);
     if(!x){
       if(items.size>=50){
@@ -105,15 +127,21 @@
   function scan(refresh=false){
     if(refresh||!roots.length||(!running && Date.now()-lastWalk>2000))walk();
     for(const x of items.values()) x.current=false;
-    const videos=[];
+    const videos=[],primary=new Map();
+    const postId=/^(?:www\.|mobile\.)?(?:x|twitter)\.com$/.test(location.hostname)&&statusId(location.pathname);
     for(const root of roots){
       subtitles.scan(root);
       for(const v of root.querySelectorAll('video')){
         videos.push(v);
         const src=v.currentSrc||v.src||v.querySelector?.('source[src]')?.src;
-        add(src,v,0,playlistAddress(src)||playlistType.test(v.getAttribute?.('type')||''));
+        const main=postId&&belongsToPost(v,postId);
+        const item=add(src,v,0,playlistAddress(src)||playlistType.test(v.getAttribute?.('type')||''));
+        if(main&&item)primary.set(item,{node:v,url:item.url});
         for(const node of v.querySelectorAll?.('source[src]')||[]){
-          if(playlistAddress(node.src)||playlistType.test(node.type))add(node.src,v,0,true);
+          if(playlistAddress(node.src)||playlistType.test(node.type)){
+            const track=add(node.src,v,0,true);
+            if(main&&track)primary.set(track,{node:v,url:track.url});
+          }
         }
       }
       for(const a of root.querySelectorAll('a[href*="m3u8" i],a[href][type],link[rel~="preload"][href],link[rel~="prefetch"][href]')){
@@ -133,14 +161,22 @@
     } else {
       for (const [key,x] of items) if(!x.current && !x.hls && x!==running) items.delete(key);
     }
-    if(lastCount!==items.size) {
-      lastCount=items.size;
+    // If a reply shares the URL, keep “定位” and the request on the original.
+    for(const [item,source] of primary)Object.assign(item,source);
+    const count=primary.size||items.size;
+    if(lastCount!==count) {
+      lastCount=count;
       chrome.runtime.sendMessage({op:'count',count:lastCount}).catch(()=>{});
     }
-    const list = [...items.values()].sort((a,b)=>Number(b.current)-Number(a.current) ||
+    const list = [...items.values()].sort((a,b)=>Number(primary.has(b))-Number(primary.has(a)) ||
+      Number(b.current)-Number(a.current) ||
       b.w*b.h-a.w*a.h || b.bytes-a.bytes);
     return {title:tag(),articles,blocked,capped,subtitles:subtitles.list(),stream:videos.some(v=>v.currentSrc?.startsWith('blob:')),
-      list:list.map(({url,node,controller,variants,...safe})=>({...safe,origin:new URL(url).origin}))};
+      list:list.map(item=>{
+        const {url,node,controller,variants,...safe}=item;
+        if(primary.size&&!primary.has(item))safe.secondary=true;
+        return {...safe,origin:new URL(url).origin};
+      })};
   }
   function filename(name,ext) {
     let s=String(name||tag()).replace(/[\x00-\x1f\\/:*?"<>|\u202a-\u202e\u2066-\u2069]/g,' ')

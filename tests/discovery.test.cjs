@@ -11,13 +11,13 @@ const resource = (id, contentType=type, decodedBodySize=1800) => ({
   initiatorType:'xmlhttprequest', responseStatus:200
 });
 
-function page(entries, body, nodes=[]) {
+function page(entries, body, nodes=[], location=new URL(origin), videos) {
   let listener, observe;
-  const requests = [];
+  const requests = [],badges=[];
   const video = {currentSrc:'blob:'+origin+'/example',videoWidth:1280,videoHeight:720};
   const context = {
-    document:{baseURI:origin+'/',title:'示例',querySelectorAll:q=>q==='video'?[video]:q==='*'?nodes:[]},
-    chrome:{runtime:{id:'test',sendMessage:async()=>{},onMessage:{addListener:f=>listener=f}}},
+    document:{baseURI:location.href,title:'示例',querySelectorAll:q=>q==='video'?(videos||[video]):q==='*'?nodes:[]},
+    chrome:{runtime:{id:'test',sendMessage:async m=>badges.push(m.count),onMessage:{addListener:f=>listener=f}}},
     performance:{getEntriesByType:()=>entries},
     PerformanceObserver:class {
       static supportedEntryTypes=['resource'];
@@ -25,7 +25,7 @@ function page(entries, body, nodes=[]) {
       observe(){ observe=rows=>this.fn({getEntries:()=>rows}); }
     },
     fetch:async url=>{requests.push(url);return new Response(body);},
-    location:new URL(origin), URL, Blob, AbortController, clearTimeout, setTimeout
+    location, URL, Blob, AbortController, clearTimeout, setTimeout
   };
   vm.runInNewContext(scripts,context);
   function call(op='scan',id=1){
@@ -33,8 +33,56 @@ function page(entries, body, nodes=[]) {
     listener({op,id},{id:'test'},v=>result=v);
     return result;
   }
-  return {requests,call,emit:rows=>observe(rows)};
+  return {requests,call,badges,emit:rows=>observe(rows)};
 }
+
+function postClip(post,clip,duration=13.41){
+  const links=[new URL('https://x.com/demo/status/'+post)];
+  const article={querySelectorAll:()=>links};
+  return {videoWidth:480,videoHeight:844,duration,links,
+    currentSrc:'https://video.twimg.com/tweet_video/'+clip+'.mp4',
+    closest:()=>article,scrollIntoView(){this.located=true;}};
+}
+
+test('X status prioritizes its own player and keeps re-uploads and playlists accessible',()=>{
+  const loc=new URL('https://x.com/demo/status/100?ref=sample');
+  const original=postClip('100','original'),reply=postClip('200','copy',13.39);
+  original.links.unshift(new URL('https://x.com/author/status/300'));
+  reply.links.push(new URL('https://x.com/demo/status/100'),new URL('https://x.com/demo/status/200/analytics'));
+  const p=page([resource('playlist')],null,[],loc,[reply,original]);
+  const first=p.call().list;
+  assert.deepEqual(Array.from(first,x=>!!x.secondary),[false,true,true]);
+  assert.equal(first[0].duration,13.41);
+  assert.equal(p.badges.at(-1),1);
+  assert.deepEqual(p.call().list,first);
+  loc.pathname='/demo/status/200';
+  assert.equal(p.call().list[0].duration,13.39);
+  loc.pathname='/home';
+  assert.equal(p.call().list.some(x=>x.secondary),false);
+  assert.equal(p.badges.at(-1),3);
+  assert.deepEqual(p.requests,[]);
+});
+
+test('equal dimensions and duration do not merge different videos or quality options',()=>{
+  const a=postClip('100','one'),b=postClip('100','two'),c=postClip('100','one');
+  c.currentSrc+='?quality=hd';
+  for(const url of ['https://x.com/demo/status/100','https://x.com/i/web/status/999',origin]){
+    const list=page([],null,[],new URL(url),[a,b,c]).call().list;
+    assert.equal(list.length,3);
+    assert.ok(list.every(x=>!x.secondary));
+  }
+});
+
+test('a repeated X clip with an optional tag keeps the original location',()=>{
+  const a=postClip('100','one'),copy=postClip('200','one');
+  copy.currentSrc+='?tag=12';
+  const p=page([],null,[],new URL('https://x.com/demo/status/100/video/1'),[a,copy]);
+  const list=p.call().list;
+  assert.equal(list.length,1);
+  p.call('locate',list[0].id);
+  assert.ok(a.located);assert.ok(!copy.located);
+  assert.equal(p.badges.at(-1),1);
+});
 
 test('blob video: find four distinct extensionless playlists in a full resource buffer',()=>{
   const entries = Array.from({length:250},(_,i)=>resource(i,''));

@@ -38,6 +38,8 @@ footer span{width:6px;height:6px;border-radius:50%;background:#30a481}footer i{f
 details{margin:13px 1px 0;background:white;border:1px solid #dbe7e4;border-radius:12px;padding:10px 14px}
 summary{cursor:pointer;color:#365755;font-size:13px}
 summary span{float:right;font-weight:600;color:#007763}
+#otherMedia{background:transparent;border:none;padding:0;margin:12px 0}
+#otherMedia summary{padding:8px 4px;color:#007763}
 #config label{margin:10px 0 6px}.settingsRow{display:flex;gap:6px}
 #config input{flex:1;min-width:0;border:1px solid #c8d8d5;border-radius:6px;padding:4px 9px}
 #config input:focus{border-color:#007763}

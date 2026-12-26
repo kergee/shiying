@@ -1,6 +1,7 @@
 'use strict';
 const $=q=>document.querySelector(q);
 let dir;
+const folderChanges=new BroadcastChannel('shiying-folder');
 async function refresh(){
   dir=await SYCache.destination();
   $('#current').textContent=dir?'当前文件夹 · '+dir.name:'尚未指定文件夹';
@@ -19,6 +20,7 @@ function bind(id,action,message){
   $(id).onclick=async()=>{
     try{
       await action();await refresh();
+      folderChanges.postMessage('changed');
       $('#status').classList.remove('error');
       $('#status').textContent=message;
     }catch(e){failure(e);}
